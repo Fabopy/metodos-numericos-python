@@ -67,9 +67,9 @@ def heunIm(rhs, y0, t_eval):
         x2 = _predictor(rhs, t1, x0, x1, h)
         imax = 100
         j = 0
-        ea = 100
+        ea = np.full(100, n)
         
-        while atol < ea and imax > j:
+        while atol < np.max(ea) and imax > j:
             #Corrector
             xj = _corrector(rhs, t1, t2, x1, x2, h)
             xjnew = xj
@@ -87,6 +87,38 @@ def heunIm(rhs, y0, t_eval):
 
 
 
+# def NC2(rhs, y0, t_eval):
+#     m, n, h = _argumentos(y0, t_eval)
+    
+#     X = np.zeros((n, m)) ; X[:, 0] = y0
+    
+#     def y(f, t0, t1, y0, y1, y2, h):
+#         F0 = _fun_wrapped(f, t0, y0) #fi
+#         F1 = _fun_wrapped(f, t1, y1) #f_{i-1}
+#         return y2 + 3*h/2 * (F0 + F1) #y2 = y_{i-2}
+    
+#     y1 = RKF(rhs, y0, t_eval)[:, 1]
+#     y2 = RKF(rhs, y0, t_eval)[:, 2]
+    
+#     X[:, 1] = y1 ; X[:, 2] = y2
+    
+#     for i, ti in enumerate(t_eval[:-1], start = 2):
+#         t0 = ti
+#         t1 = t_eval[i - 1]
+#         X[:, i + 1] = y(rhs, t0, t1, y0, y1, y2, h)
+#         y0 = y1
+#         y1 = y2
+#         y2 = X[:, i + 1]
+        
+#     return X
+            
+    
+
+
+
+
+
+
 
 if __name__ == '__main__':
     DY_RIGIDA = lambda t, y : 4*np.exp(0.8*t) - 0.5*y  
@@ -100,6 +132,7 @@ if __name__ == '__main__':
     SOLivp = solve_ivp(DY_RIGIDA, [T0, TF], [IVC], METODOS[0], TMALLA)
     SOLeim = eulerIm(DY_RIGIDA, [IVC], TMALLA, a) #Acá gana el adaptativo por sobre RK4 aunque se densifique bastante la malla
     SOLhim = heunIm(DY_RIGIDA, [IVC], TMALLA)
+    # SOLnc2 = NC2(DY_RIGIDA, [IVC], TMALLA)
 
 
     fig = plt.figure(figsize = (14, 7), dpi = 140)
