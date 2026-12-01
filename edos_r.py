@@ -40,77 +40,113 @@ def eulerIm(rhs, y0, t_eval, a):
     
     return X
 
+######################################################
+'''
+La fórmula del predictor es:
+    y_{i + 1} = y_{i - 1} + 2hf(x_i, y_i)
+    
+    
+Esto se obtiene de Newton-Cotes para n = 1
+
+Utilizo la variable t como independiente. Para hacer una distinción cuándo usar y_{i - 1} y y_{i + 1} voy a seguir la siguiente regla:
+    y_{i - 1} = yi_1
+    y_{i + 1} = yi1
+    
+Si tiene un underscore (_) entonces se lee como "y sub i menos 1" y si no tiene nada se lee como "y sub más 1"
+
+Si necesito j puntos por detrás del valor i, entonces yi_j.
+'''
+######################################################
+def _predictor(f, ti, yi, yi_1, h):
+    return yi_1 + _fun_wrapped(f, ti, yi)*2*h
+
+def _corrector(f, ti, yi, ti1, yi1, h):
+    return yi + (_fun_wrapped(f, ti, yi) + _fun_wrapped(f, ti1, yi1))/2 * h
+
+def _error(yi, yi_1):
+    '''
+    Calcular el error proporciona una buena forma de ajustar el tamaño de paso, durante el proceso de cada cálculo (página 594)
+    '''
+    return np.abs((yi - yi_1)/yi)*100
+
 
 def heunIm(rhs, y0, t_eval):
+    '''
+    Fórmula de integración abierta (método de punto medio)
+    '''
     m, n, h = _argumentos(y0, t_eval)
     
     X = np.zeros((n, m)) ; X[:, 0] = y0
     
     #Tolerancia relativa
-    atol = 1e-1
+    atol = 1e-3
     
-    #yi-1 = y0 ; yi = y1 y y2 = _predictor
-    y1 = RKF(rhs, y0, t_eval)
-    X[:, 1] = y1.T[1]
+    #Máximas iteraciones
+    imax = 100
     
-    def _predictor(f, t1, x0, x1, h):
-        return x0 + _fun_wrapped(f, t1, x1)*2*h
+    #Para usar Heun Implícito necesito y_{i - 1}, para eso utilizo el método RKF para calcular la solución después de y0. Entonces yi <- y1 y yi_1 <- y0
+    y1 = RKF(rhs, y0, t_eval)[:, 1]
+    X[:, 1] = y1
     
-    def _corrector(f, t1, t2, x1, x2, h):
-        return x1 + (_fun_wrapped(f, t1, x1) + _fun_wrapped(f, t2, x2))/2 * h
-    
-    
-    for i, ti in enumerate(t_eval[1:m - 1], start = 1):
-        x1 = X[:, i] ; x0 = X[:, i - 1]
-        t1 = ti
-        t2 = t_eval[i + 1]
-        x2 = _predictor(rhs, t1, x0, x1, h)
-        imax = 100
-        j = 0
-        ea = np.full(100, n)
+    for i, ti in enumerate(t_eval[1:-1], start = 1):
+        yi_1 = y0
+        yi = y1
+        ti1 = t_eval[i + 1]
+        yi10 = _predictor(rhs, ti, yi, yi_1, h)
         
-        while atol < np.max(ea) and imax > j:
-            #Corrector
-            xj = _corrector(rhs, t1, t2, x1, x2, h)
-            xjnew = xj
-            xjold = x2
-            ea = np.abs((xjnew - xjold)/xjnew)*100
-            x2 = xjnew
+        j = 0
+        ea = np.full(n, 100)
+        
+        while atol < np.max(ea) and imax >= j:
+            yj = _corrector(rhs, ti, yi, ti1, yi10, h)
+            # yj = yj - (yj - yi10)/5 #Modificador del corrector
+            ea = _error(yj, yi10)
+            yi10 = yj
             j += 1
             
-        if j >= imax:
-            raise ValueError('Iteraciones máximas alcanzada')
+        X[:, i + 1] = yj
         
-        X[:, i + 1] = xj
+        y0 = y1
+        y1 = yj
+            
+    return X
+            
+
+
+def NC2(rhs, y0, t_eval):
+    m, n, h = _argumentos(y0, t_eval)
+    
+    X = np.zeros((n, m)) ; X[:, 0] = y0
+    
+    def y(f, ti, ti_1, yi, yi_1, yi_2, p):
+    # Esta fórmula la usa como predictor y no como corrector
+        F0 = _fun_wrapped(f, ti, yi) #fi
+        F1 = _fun_wrapped(f, ti_1, yi_1) #f_{i-1}
+        return yi_2 + 3*p/2 * (F0 + F1) #y2 = y_{i-2}
+    
+    y1 = RKF(rhs, y0, t_eval)[:, 1]
+    y2 = RKF(rhs, y0, t_eval)[:, 2]
+    
+    X[:, 1] = y1 ; X[:, 2] = y2
+    
+    #Tolerancia relativa
+    atol = 1e-3
+    
+    #Máximas iteraciones
+    imax = 100
+    
+    for i, ti in enumerate(t_eval[2:-1], start = 2):
+        ti_1 = t_eval[i - 1]
+        #yi = y2 yi_1 = y1 yi_-2 = y0
+        yi = y2
+        yi_1 = y1
+        yi_2 = y0
+        X[:, i + 1] = y(rhs, ti, ti_1, yi, yi_1, yi_2, h)
+        y0 = y1
+        y1 = y2
+        y2 = X[:, i + 1]
         
     return X
-
-
-
-# def NC2(rhs, y0, t_eval):
-#     m, n, h = _argumentos(y0, t_eval)
-    
-#     X = np.zeros((n, m)) ; X[:, 0] = y0
-    
-#     def y(f, t0, t1, y0, y1, y2, h):
-#         F0 = _fun_wrapped(f, t0, y0) #fi
-#         F1 = _fun_wrapped(f, t1, y1) #f_{i-1}
-#         return y2 + 3*h/2 * (F0 + F1) #y2 = y_{i-2}
-    
-#     y1 = RKF(rhs, y0, t_eval)[:, 1]
-#     y2 = RKF(rhs, y0, t_eval)[:, 2]
-    
-#     X[:, 1] = y1 ; X[:, 2] = y2
-    
-#     for i, ti in enumerate(t_eval[:-1], start = 2):
-#         t0 = ti
-#         t1 = t_eval[i - 1]
-#         X[:, i + 1] = y(rhs, t0, t1, y0, y1, y2, h)
-#         y0 = y1
-#         y1 = y2
-#         y2 = X[:, i + 1]
-        
-#     return X
             
     
 
@@ -121,23 +157,24 @@ def heunIm(rhs, y0, t_eval):
 
 
 if __name__ == '__main__':
-    DY_RIGIDA = lambda t, y : 4*np.exp(0.8*t) - 0.5*y  
+    DY_RIGIDA = lambda t, y : 4*np.exp(-0.8*t) - 0.5*np.sin(y)  
     # DY_RIGIDA = lambda t, y : -1000*y + 3000 - 2000*np.exp(-t)
-    IVC = 2
-    T0 = 0 ; TF = 4
+    IVC = 0
+    T0 = 0 ; TF = 10
     METODOS = ['BDF', 'LSODA']
     n = 100 ; TMALLA = np.linspace(T0, TF, n)
     a = 0.5
 
     SOLivp = solve_ivp(DY_RIGIDA, [T0, TF], [IVC], METODOS[0], TMALLA)
-    SOLeim = eulerIm(DY_RIGIDA, [IVC], TMALLA, a) #Acá gana el adaptativo por sobre RK4 aunque se densifique bastante la malla
+    # SOLeim = eulerIm(DY_RIGIDA, [IVC], TMALLA, a) #Acá gana el adaptativo por sobre RK4 aunque se densifique bastante la malla
     SOLhim = heunIm(DY_RIGIDA, [IVC], TMALLA)
-    # SOLnc2 = NC2(DY_RIGIDA, [IVC], TMALLA)
+    SOLnc2 = NC2(DY_RIGIDA, [IVC], TMALLA)
 
 
     fig = plt.figure(figsize = (14, 7), dpi = 140)
-    plt.scatter(TMALLA, SOLivp.y.T, color = 'green', label = 'IVP')
-    plt.plot(TMALLA, SOLeim.T, color = 'blue', label = 'Euler Implicito')
-    plt.plot(TMALLA, SOLhim.T, color = 'red', label = 'Heun sin autoinicio', linestyle = '--')
+    plt.grid()
+    plt.plot(TMALLA, SOLivp.y.T, color = 'green', label = 'IVP')
+    plt.plot(TMALLA, SOLnc2[0], color = 'red', label = 'NC2')
+    plt.scatter(TMALLA, SOLhim[0], color = 'blue', label = 'HeunImplicito', marker = '*')
     plt.legend()
     
