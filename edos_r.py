@@ -113,7 +113,7 @@ def heunIm(rhs, y0, t_eval):
             
 
 
-def NC2(rhs, y0, t_eval):
+# def NC2(rhs, y0, t_eval):
     m, n, h = _argumentos(y0, t_eval)
     
     X = np.zeros((n, m)) ; X[:, 0] = y0
@@ -150,9 +150,19 @@ def NC2(rhs, y0, t_eval):
             
     
 
-
-
-
+def Milne(rhs, y0, t_eval):
+    m, n, h = _argumentos(y0, t_eval)
+    
+    X = np.zeros((n, m)) ; X[:, 0] = y0
+    puntos = RKF(rhs, y0, t_eval)
+    y1 = puntos[:, 1] ; X[:, 1] = y1
+    y2 = puntos[:, 2] ; X[:, 2] = y2
+    
+    fi = lambda ti, yi : _fun_wrapped(rhs, ti, yi)
+    fi_1 = lambda ti_1, yi_1 : _fun_wrapped(rhs, ti_1, yi_1)
+    fi_2 = lambda ti_2, yi_2 : _fun_wrapped(rhs, ti_2, yi_2)
+    predictor = lambda h, yi_3 : yi_3 + 4*h/3*(2*fi - fi_1 + 2*fi_2)    
+    
 
 
 
@@ -168,13 +178,13 @@ if __name__ == '__main__':
     SOLivp = solve_ivp(DY_RIGIDA, [T0, TF], [IVC], METODOS[0], TMALLA)
     # SOLeim = eulerIm(DY_RIGIDA, [IVC], TMALLA, a) #Acá gana el adaptativo por sobre RK4 aunque se densifique bastante la malla
     SOLhim = heunIm(DY_RIGIDA, [IVC], TMALLA)
-    SOLnc2 = NC2(DY_RIGIDA, [IVC], TMALLA)
+    # SOLnc2 = NC2(DY_RIGIDA, [IVC], TMALLA)
 
 
     fig = plt.figure(figsize = (14, 7), dpi = 140)
     plt.grid()
     plt.plot(TMALLA, SOLivp.y.T, color = 'green', label = 'IVP')
-    plt.plot(TMALLA, SOLnc2[0], color = 'red', label = 'NC2')
+    # plt.plot(TMALLA, SOLnc2[0], color = 'red', label = 'NC2')
     plt.scatter(TMALLA, SOLhim[0], color = 'blue', label = 'HeunImplicito', marker = '*')
     plt.legend()
     
