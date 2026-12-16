@@ -63,7 +63,13 @@ def _rkf(f, ti, yi, h):
     return yi + phi*h
 
 def _rka(f, ti, yi, h):
-    return NotImplementedError
+    y1 = _rk4(f, ti, yi, h) #Predicción con un solo paso
+    y2m = _rk4(f, ti, yi, h/2) #Predicción con dos medios pasos 
+    y2 = _rk4(f, ti + h/2, y2m, h/2) 
+    d = y2 - y1
+    y2 = y2 + d/15
+    
+    return y2
 
 
 
@@ -258,11 +264,7 @@ def RK4A(rhs, y0, t_eval, atol = None):
     
     for i, ti in enumerate(t_eval[:-1]):
         yi = X[:, i]
-        y1 = _rk4(rhs, ti, yi, h) #Predicción con un solo paso
-        y2m = _rk4(rhs, ti, yi, h/2) #Predicción con dos medios pasos 
-        y2 = _rk4(rhs, ti + h/2, y2m, h/2) #Predicción con dos medios pasos 
-        d = y2 - y1
-        y2 = y2 + d/15
+        y2 = _rka(rhs, ti, yi, h)
         
         X[:, i + 1] = y2
         
