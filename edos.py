@@ -7,10 +7,13 @@ def _fun_wrapped(func, t, y):
 
 def _argumentos(y0, t_eval):
     m = t_eval.size
-    h = t_eval[1] - t_eval[0] 
+    if t_eval.ndim != 1:
+        raise ValueError('t_eval tiene que ser unidimensional')
+        
+    h = t_eval[1] - t_eval[0] #paso constante
     
     y0 = np.asarray(y0, dtype = float)
-    n = len(y0) #Identifico la cantidad de ecuaciones que tiene mi sistema
+    n = y0.size #Identifico la cantidad de ecuaciones que tiene mi sistema
     
     return m, n, h
 
@@ -24,8 +27,8 @@ def _euler(f, ti, yi, h):
     return yi + _fun_wrapped(f, ti, yi)*h
 
 def _heun(f, ti, ti1, yi, h):
-    yii = yi + f(ti, yi)*h
-    ybar = (_fun_wrapped(f, ti, yi) + _fun_wrapped(f, ti1, yii))/2
+    yi10 = yi + _fun_wrapped(f, ti, yi)*h #Predictor
+    ybar = (_fun_wrapped(f, ti, yi) + _fun_wrapped(f, ti1, yi10))/2 #Corrector
     return yi + ybar*h
 
 def _rk2(f, ti, yi, h, a2):
@@ -60,7 +63,7 @@ def _rkf(f, ti, yi, h):
     return yi + phi*h
 
 def _rka(f, ti, yi, h):
-    pass
+    return NotImplementedError
 
 
 
