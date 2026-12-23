@@ -1,5 +1,8 @@
+#%%
 import numpy as np
+from numpy import pi, sin, cos
 from scipy.optimize import OptimizeResult
+import matplotlib.pyplot as plt
 
 class RootResult(OptimizeResult):
     xr : float
@@ -277,10 +280,10 @@ class Abierto:
                           method = metodo)    
         
     def brent(self):
-        pass
+        return NotImplementedError
     
     def mroot(self):
-        pass
+        return NotImplementedError
             
 
 def muller(f, /, x0, x1, x2, es = None, imax = None):
@@ -351,8 +354,81 @@ def bairstow():
     pass
     
     
+if __name__ == '__main__':
+    METODOS_CERRADOS = ['biseccion', 'regula_falsi', 'regula_falsi_mod']
+    def ojiva(method : str) -> None:
+        #velocidad de la ojiva en m/s
+        v1 = 850
+
+        #ángulo de la ojiva
+        th = np.deg2rad(15)
+
+        #Constante de los gases, coeficiente adiabático y temperatura
+        R = 287.05287 ; gamma = 1.4 ; T = 288.15
+
+        #Velocidad del sonido y Mach
+        a = np.sqrt(gamma*R*T)
+        M1 = v1/a
+
+        #Función
+        F = lambda x : np.tan(th) - 2*(M1**2*(np.sin(x))**2 - 1)/(np.tan(x)*(M1**2*(gamma + np.cos(2*x)) + 2))
+        #El método gráfico es un buen inicio para estimar la raíz, de ahí los límites xl y xu ya que sabemos que encierran la raíz (Teorema de Bolzano)
+        xl = np.deg2rad(10) ; xu = np.deg2rad(40)
+        x_malla = np.linspace(xl, xu, 100)
+
+        if method in METODOS_CERRADOS:
+            method = method
+        else:
+            raise ValueError(f'El método {method} no existe como función de las clases cerradas')
+
+        fig = plt.figure(figsize = (14, 7), dpi = 140)
+        plt.grid(linestyle = '-.')
+        plt.title('Método gráfico')
+        plt.xlabel(r'$\theta_0$')
+        plt.ylabel(r'$F$')
+
+        plt.plot(x_malla, F(x_malla))
+
+        raiz = Cerrado(F, xl = xl, xu = xu)
+        sol = getattr(raiz, method)
+        cr = sol()
+        root = np.rad2deg(cr.xr) 
+        print('El ángulo de la onda de choque es', root, '[°]') #Hay que pasarlo a grados
+        #Verificación
+        if np.isclose(F(cr.xr), 0):
+            print(f'{cr.xr} es la raíz de f')
+
+        print('Otros resultados\n')
+        print(cr)
+
+
+    METODOS_ABIERTOS = ['PuntoFijo', 'Newton_Raphson', 'Secante', 'Secante_Modificada', 'brent', 'mroot']    
+    def kepler(method : str) -> None:
+        t = 10800
+        T = 18830
+        e = 0.37255
+        Me = 2*pi*t/T
+        F_E = lambda E : Me - E + e*sin(E)
+        dF_E = lambda E : e*cos(E) - 1
+        E0 = Me - e/2
+        if method in METODOS_ABIERTOS:
+            method = method
+        else:
+            raise ValueError(f'El método {method} no existe como función de las clases cerradas')
+
+        raiz = Abierto(F_E, E0)
+        sol = getattr(raiz, method)
+        cr = sol(dF_E)
+
+        print(cr)
+
+
+    kepler('Newton_Raphson')
 
 
 
+
+
+    
 
 
