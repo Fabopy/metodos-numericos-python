@@ -66,39 +66,53 @@ Una primera aproximación a la raíz son los métodos gráficos
 Según la física detrás de las ondas de choque, los límites son $0^{\circ}$ (no existe onda de choque) y $90^{\circ}$ (onda de choque recto). Estos valores permiten definir un intervalo donde se encuentra la raíz de $F$ y los *métodos cerrados* son una muy buena opción para estos tipos de problemas. El siguiente código representa cómo implementar este método usando la función `raices.Cerrado.biseccion`
 
 ```
-#velocidad de la ojiva en m/s
-v1 = 850
+METODOS_CERRADOS = ['biseccion', 'regula_falsi', 'regula_falsi_mod']
+def ojiva(method : str) -> None:
+    #velocidad de la ojiva en m/s
+    v1 = 850
 
-#ángulo de la ojiva
-th = np.deg2rad(15)
+    #ángulo de la ojiva
+    th = np.deg2rad(15)
 
-#Constante de los gases, coeficiente adiabático y temperatura
-R = 287.05287 ; gamma = 1.4 ; T = 288.15
+    #Constante de los gases, coeficiente adiabático y temperatura
+    R = 287.05287 ; gamma = 1.4 ; T = 288.15
 
-#Velocidad del sonido y Mach
-a = np.sqrt(gamma*R*T)
-M1 = v1/a
+    #Velocidad del sonido y Mach
+    a = np.sqrt(gamma*R*T)
+    M1 = v1/a
 
-#Función
-F = lambda x : np.tan(th) - 2*(M1**2*np.sin(x)**2 - 1)/(np.tan(th)*(M1**2*(gamma + np.cos(2*x)) + 2))
-xl = np.deg2rad(10) ; xu = np.deg2rad(40)
-x_malla = np.linspace(xl, xu, 100)
+    #Función
+    F = lambda x : np.tan(th) - 2*(M1**2*(np.sin(x))**2 - 1)/(np.tan(x)*(M1**2*(gamma + np.cos(2*x)) + 2))
+    #El método gráfico es un buen inicio para estimar la raíz, de ahí los límites xl y xu ya que sabemos que encierran la raíz (Teorema de Bolzano)
+    xl = np.deg2rad(10) ; xu = np.deg2rad(40)
+    x_malla = np.linspace(xl, xu, 100)
 
+    if method in METODOS_CERRADOS:
+        method = method
+    else:
+        raise ValueError(f'El método {method} no existe como función de las clases cerradas')
 
-fig = plt.figure(figsize = (14, 7), dpi = 140)
-plt.grid(linestyle = '-.')
-plt.title('Método gráfico')
-plt.xlabel(r'$\theta_0$')
-plt.ylabel(r'$F$')
+    fig = plt.figure(figsize = (14, 7), dpi = 140)
+    plt.grid(linestyle = '-.')
+    plt.title('Método gráfico')
+    plt.xlabel(r'$\theta_0$')
+    plt.ylabel(r'$F$')
 
-plt.plot(x_malla, F(x_malla))
+    plt.plot(x_malla, F(x_malla))
 
-raiz = Cerrado(F, xl = xl, xu = xu)
-cr = raiz.biseccion()
+    raiz = Cerrado(F, xl = xl, xu = xu)
+    sol = getattr(raiz, method)
+    cr = sol()
+    root = np.rad2deg(cr.xr) 
+    print('El ángulo de la onda de choque es', root, '[°]') #Hay que pasarlo a grados
+    #Verificación
+    if np.isclose(F(cr.xr), 0):
+        print(f'{cr.xr} es la raíz de f')
 
-#Verificación
-if np.isclose(F(cr.xr), 0):
-    print(f'{cr.xr} es la raíz de f')
+    print('Otros resultados\n')
+    print(cr)
+
+ojiva(biseccion)
 ```
 
 #### Método de Falsa Posición o *Regula Falsi*
@@ -111,11 +125,92 @@ $$
 Conocida como la fórmula de la falsa posición. Al igual que el método de bisección, este método se aprovecha de que encerramos la raíz. Para usar dicha función usamos `raices.Cerrado.regula_falsi`
 
 ```
-raiz = Cerrado(F, xl = xl, xu = xu)
-cr_rg = raiz.regula_falsi()
+ojiva(raiz.regula_falsi)
 ```
 
-La diferencia radica en las iteraciones. Para el método de la bisección se necesitaron 29 iteraciones, en cambio para falsa posición 14.
+La diferencia radica en las iteraciones. Para el método de la bisección se necesitaron 29 iteraciones, en cambio para falsa posición 22.
+
+#### Método de Falsa Posición Modificada
+
+Este método es de utilidad cuando el método se "estanca" en uno de los límites del intervalo. Para usar dicha función usamos `raices.Cerrado.regula_falsi_mod`
+
+```
+ojiva(raiz.regula_falsi_mod)
+```
+
+
+La solución convergió en 7 iteraciones
+
+### Métodos Abiertos
+
+A diferencia de los métodos cerrados estos métodos convergen de una forma más rápida aunque pueden diverger en algunas situaciones. Son métodos que requieren únicamente de un solo valor inicial.
+
+Veamos la siguiente fórmula:
+
+$$
+M_e = E - e\sin E
+$$
+
+La expresión corresponde a la ecuación de Kepler, donde $M_e$ es la anomalía media, $E$ la anomalía excéntrica y $e$ la excentricidad de la órbita elíptica ($0 < e < 1$). La particularidad de esta ecuación es que relaciona la anomalía verdadera y el tiempo de pasaje sobre el perigeo de la siguiente forma:
+
+$$
+M_e = \frac{2\pi t}{T}, \quad T : \text{Periodo}
+$$
+
+$$
+E = 2\arctan\left(\sqrt{\frac{1-e}{1+e}}\tan\frac{\theta}{2}\right)
+$$
+
+
+Si se conoce $E$ es fácil determinar el tiempo que viajó, por ejemplo, un satélite desde el perigeo. El problema radica cuando conocemos el tiempo del pasaje sobre el perigeo y queremos determinar $E$ y por lo tanto $\theta$ (anomalía verdadera).
+
+Veamos el siguiente ejemplo del [Orbital Mechanics for Engineering Students](https://www.sciencedirect.com/book/monograph/9780128240250/orbital-mechanics-for-engineering-students) de Howard D. Curtis: $e = 0.37255$ [adimensional], $t = 10800$ [s], $T = 18830$ [s]. Por lo tanto $M_e = 3.6029\ $ [rad] y nuestra función $F(E)$ queda como:
+
+$$
+F(E) = M_e - E + e\sin E
+$$
+
+Entonces aquel valor de $E$ que haga $F(E) = 0$ entonces es la raíz. Curtis recomienda usar como valor inicial $E_0 = M_e - e/2$.
+
+#### Método de Newton_Raphson
+
+Para usar este método necesitamos de otro dato: la derivada. La derivada de $F(E)$ es:
+
+$$
+F'(E) = e\cos E - 1
+$$
+
+Por lo tanto, podemos hacer `raices.Abierto.Newton_Raphson`
+
+```
+METODOS_ABIERTOS = ['PuntoFijo', 'Newton_Raphson', 'Secante', 'Secante_Modificada', 'brent', 'mroot']  
+
+def kepler(method : str) -> None:
+    t = 10800
+    T = 18830
+    e = 0.37255
+    Me = 2*pi*t/T
+    F_E = lambda E : Me - E + e*sin(E)
+    dF_E = lambda E : e*cos(E) - 1
+    E0 = Me - e/2
+    if method in METODOS_ABIERTOS:
+        method = method
+    else:
+        raise ValueError(f'El método {method} no existe como función de las clases cerradas')
+
+    raiz = Abierto(F_E, E0)
+    sol = getattr(raiz, method)
+    cr = sol(dF_E)
+
+    print(cr)
+
+
+kepler('Newton_Raphson')
+```
+
+El cual converge a la solución en solo 3 iteraciones.
+
+
 
 ## Ecuaciones Algebraicas Lineales
 
