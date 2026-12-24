@@ -11,8 +11,16 @@ Los temas son:
 
 - [Raíces de ecuaciones](#raíces-de-ecuaciones)
   - [Métodos Cerrados](#métodos-cerrados) 
-    - [Método de la Bisección](#método-de-la-bisección)
-    - [Método de Falsa Posición](#método-de-falsa-posición)
+    - [Bisección](#método-de-la-bisección)
+    - [Falsa Posición o Regula Falsi](#método-de-falsa-posición-o-regula-falsi)
+    - [Falsa Posición Modificada](#método-de-falsa-posición-modificada)
+  - [Métodos Abiertos](#métodos-abiertos)
+    - [Newton-Raphson](#método-de-newton_raphson)
+    - [Punto Fijo](#método-de-punto-fijo)
+    - [Secante](#método-de-la-secante)
+    - [Secante Modificada](#método-de-la-secante-modificada)
+    - [Brent](#método-de-brent)
+    - [Múltiples raíces](#raíces-múltiples)
 - [Ecuaciones Algebraicas Lineales](#ecuaciones-algebraicas-lineales)
 - [Optimización](#optimización)
 - [Ajuste de Curvas](#ajuste-de-curvas)
@@ -125,7 +133,7 @@ $$
 Conocida como la fórmula de la falsa posición. Al igual que el método de bisección, este método se aprovecha de que encerramos la raíz. Para usar dicha función usamos `raices.Cerrado.regula_falsi`
 
 ```
-ojiva(raiz.regula_falsi)
+ojiva(regula_falsi)
 ```
 
 La diferencia radica en las iteraciones. Para el método de la bisección se necesitaron 29 iteraciones, en cambio para falsa posición 22.
@@ -135,7 +143,7 @@ La diferencia radica en las iteraciones. Para el método de la bisección se nec
 Este método es de utilidad cuando el método se "estanca" en uno de los límites del intervalo. Para usar dicha función usamos `raices.Cerrado.regula_falsi_mod`
 
 ```
-ojiva(raiz.regula_falsi_mod)
+ojiva(regula_falsi_mod)
 ```
 
 
@@ -164,7 +172,7 @@ $$
 
 Si se conoce $E$ es fácil determinar el tiempo que viajó, por ejemplo, un satélite desde el perigeo. El problema radica cuando conocemos el tiempo del pasaje sobre el perigeo y queremos determinar $E$ y por lo tanto $\theta$ (anomalía verdadera).
 
-Veamos el siguiente ejemplo del [Orbital Mechanics for Engineering Students](https://www.sciencedirect.com/book/monograph/9780128240250/orbital-mechanics-for-engineering-students) de Howard D. Curtis: $e = 0.37255$ [adimensional], $t = 10800$ [s], $T = 18830$ [s]. Por lo tanto $M_e = 3.6029\ $ [rad] y nuestra función $F(E)$ queda como:
+Veamos el siguiente ejemplo (3.2, sección 3.4) del libro ["Orbital Mechanics for Engineering Students"](https://www.sciencedirect.com/book/monograph/9780128240250/orbital-mechanics-for-engineering-students) de Howard D. Curtis: $e = 0.37255$ [adimensional], $t = 10800$ [s], $T = 18830$ [s]. Por lo tanto $M_e = 3.6029$ [rad] y nuestra función $F(E)$ queda como:
 
 $$
 F(E) = M_e - E + e\sin E
@@ -209,6 +217,70 @@ kepler('Newton_Raphson')
 ```
 
 El cual converge a la solución en solo 3 iteraciones.
+
+#### Método de Punto Fijo
+
+Volviendo a la expresión de la ecuación de Kepler, podemos utilizar el método de punto fijo si reordenamos la ecuación de tal modo que el lado izquierdo nos quede únicamente la variable independiente. Es decir
+
+$$
+M_e = E - e\sin E\quad \rightarrow \quad E_{i+1} = M_e + e\sin E_i,
+$$
+
+donde $g(E_i) = M_e + e\sin E_i$. El método es iterativo por lo que arrancamos con un valor inicial para determinar el próximo valor $E_1$, después $E_2$ y así sucesivamente hasta la convergencia. El método puede diverger para algunas funciones de $g(E)$ ya que se debe cumplir lo siguiente:
+
+$$
+|g'(E)| < 1
+$$
+
+Veamos con nuestro ejemplo. Para esto hacemos `raices.Abierto.PuntoFijo`
+
+```
+def kepler(method : str) -> None:
+    ...
+    g = lambda E : Me + e*sin(E)
+    ...
+    cr = sol(g)
+
+    print(cr)
+
+kepler('PuntoFijo')
+```
+
+La solución encontrada es `3.4800426976292638` después de 18 iteraciones. 
+
+#### Método de la Secante
+Este método se aprovecha de utilizar Newton-Raphson pero aproximando la derivada por diferencia finita hacia atrás y no trabajar directamente con una función
+
+$$
+f'(x_i) \approx \frac{f(x_{i-1}) - f(x_i)}{x_{i - 1} - x_i}
+$$
+
+El método requiere de dos valores iniciales. No se clasifica como método cerrado ya que no estamos "encerrando la raíz".
+
+Para utilizar el método hacemos `raices.Abierto.Secante` y requiere de otro punto inicial, por ejemplo, $x_b = 0$
+
+```
+def kepler(method : str) -> None:
+    ...
+    xb = 0
+    ...
+    cr = sol(xb)
+
+    print(cr)
+
+kepler('Secante')
+```
+
+El método converge después de 5 iteraciones.
+
+
+#### Método de la Secante Modificada
+
+#### Método de Brent
+Falta implementar
+
+#### Raíces Múltiples
+Falta implementar
 
 
 
