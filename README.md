@@ -276,6 +276,30 @@ El método converge después de 5 iteraciones.
 
 #### Método de la Secante Modificada
 
+A diferencia del método de la secante el método modificado considera un cambio fraccionario con respecto al valor inicial, por lo tanto no se requiere de dos valores iniciales sino de uno solo. Ahora la derivada es:
+
+$$
+f'(x_i) = \frac{f(x_i + \delta x_i) - f(x_i)}{\delta x_i}
+$$
+
+
+El método es `raices.Abierto.Secante_Modificada` y utilizamos un incremento de 0.01
+
+```
+def kepler(method : str) -> None:
+    ...
+    deltax = 0.01 #Incremento
+    ...
+    cr = sol(deltax)
+
+    print(cr)
+
+kepler('Secante_Modificada')
+```
+
+El cual la solución converge después de 4 iteraciones.
+
+
 #### Método de Brent
 Falta implementar
 
