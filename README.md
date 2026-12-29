@@ -380,6 +380,8 @@ donde generalmente a $dy/dx$ se le denota con $\phi$ y $(x_{i+1} - x_i) = h$ es 
 - Runge-Kutta de 4to orden
 
 
+Aunque también existen otros métodos más precisos que se verán más adelante.
+
 ### Método de Euler
 La primera derivada ofrece una estimación directa de la pendiente en $x_i$:
 
@@ -400,67 +402,48 @@ $$
 \frac{dv}{dt} = g - \frac{c}{m}v
 $$
 
-La solución analítica de esta ecuación diferencial es:
+el cual es la ecuación que rige la caída de un paracaidista. La solución analítica de esta ecuación diferencial es:
 
 $$
 v(t) = \frac{gm}{c}\left(1 - e^{-c/m \ t}\right)
 $$
 
 
-![Euler](imagenes/foto_euler.png)
-
 El código para realizar esto es llamar a la función `edos.euler`
 
 ```
-from Metodos_Chapra.edos import euler
-import matplotlib.pyplot as plt
-import numpy as np
-from scipy.integrate import solve_ivp
-        
-#Parámetros
-g = 9.81 ; c = 12.5 ; m = 68.1
+#usamos los valores según la página 559
+g = 9.81
+c = 12.5
+m = 68.1
 
-#Condición inicial
-v0 = 0
+#Condiciones iniciales
+v0 = 0 #para t = 0
 
-#Intervalo de integración
-t0 = 0 ; tf = 15
-t_malla = np.linspace(t0, tf, 20)
+#ecuación diferencial
+dvdt = lambda t, v : g - c/m*v
 
-#Ecuación diferencial lineal
-dvdt = lambda t, v : g - c/m*v   
+#Generamos la malla
+ti = 0 ; tf = 15
+tmalla = np.linspace(ti, tf, 25)
+#Resolvemos por Euler
+vt = euler(dvdt, v0, tmalla)[0]
 
-#Solución por Euler
-vt = euler(dvdt, v0, t_malla)
-
-#Por solve_ivp
-vt_ivp = solve_ivp(dvdt, t_span = [t0, tf], y0 = [v0], t_eval = t_malla)
-if vt_ivp.success:
-    vt2 = vt_ivp.y.T
-else:
-    raise SystemExit(f'{vt_ivp.message}')
-    
-    
 #Solución analítica
 vt_real = lambda t : g*m/c*(1 - np.exp(-c/m*t))
-
-#Ploteo
-fig = plt.figure(figsize = (14, 7), dpi = 140)
-plt.grid(linestyle = '-.')
-plt.title('Solución a la ecuación del paracaidista con Método de Euler')
-plt.xlabel(r't [s]')
-plt.ylabel(r'v [m/s]')
-
-plt.plot(t_malla, vt, color = 'red',label = r'$v(t)$ Euler')
-plt.plot(t_malla, vt2, color = 'black', linestyle = '--',label = r'$v(t)$ con solve_ivp')
-plt.scatter(t_malla, vt_real(t_malla), color = 'black', alpha = 0.5, label = r'$v(t)$ solución analítica')
 ```
+Cuya solución es la siguiente
+
+![Euler](imagenes/EDOS/euler.png)
 
 Nótese que `euler` acepta 3 argumentos:
 
-- `rhs` : Right Hand Side o lado derecho de la ecuación diferencial. Básicamente $f(t, v)$. A pesar de que la ecuación diferencial sea autónoma (no depende del parámetro $t$) se debe incluir el parámetro igual en la función `rhs`.
+- `rhs` : Right Hand Side o lado derecho de la ecuación diferencial. Básicamente $f(t, v)$. A pesar de que la ecuación diferencial sea autónoma (no depende del parámetro $t$) se debe incluir el parámetro `t` igual en la función `rhs`.
 - `y0` : Condición inicial. 
 - `t_eval` : Malla por donde se evalúa la solución.
+
+
+Claramente densificando la malla se puede obtener una solución más precisa pero existen casos donde esto no es rentable, por lo tanto se requiere de otros métodos más precisos.
 
 ### Método de Heun 
 
@@ -474,9 +457,69 @@ $$
 
 donde $y_{i+1}^0 = y_i + f(x_i, y_i)h$. Veamos el ejemplo anterior pero aplicando la función `edos.heun`:
 
-![heun](imagenes/foto_heun.png)
+Para ver la diferencia de este método con respecto al de `euler` veamos el siguiente ejemplo:
 
-El código se realiza de la misma forma que el `euler` ya que los 3 argumentos se conservan.
+$$
+m\ddot{x} + c\dot{x} + kx = 0
+$$
+
+Dicha ecuación representa el movimiento de una partícula de masa $m$ que oscila. Las constantes $c$ y $k$ son de amortiguamiento y de rigidez, respectivamente. Los métodos únicamente trabajan con ecuaciones de primer orden, por lo tanto hay que reducir el orden. Para esto hacemos un cambio de variable $\dot{x} = v$, entonces
+
+$$
+\dot{v} = \ddot{x} = -\frac{kx+ cv}{m}
+$$
+
+Ahora definamos al vector $dS/dt = [dx/dt, dv/dt]$, el cual es la derivada del vector estado. Dicha vector estado queda representado mediante una ecuación diferencial de primer grado:
+
+$$
+\frac{dS}{dt} =
+\frac{d}{dt} 
+\begin{bmatrix}
+x \\
+v
+\end{bmatrix} = 
+\begin{bmatrix}
+0 & 1 \\
+-k/m & -c/m
+\end{bmatrix}
+\begin{bmatrix}
+x \\ v
+\end{bmatrix}
+$$
+
+$$
+\frac{dS}{dt} = \bar{A}S
+$$
+
+Al ser una ecuación de segundo grado homogénea con coeficientes constantes, podemos encontrar una solución analítica ([A Textbook on Ordinary Differential Equations](https://link.springer.com/book/10.1007/978-3-319-16408-3)).
+
+```
+m = 1000
+c = 100
+k = 250
+
+def edo(t, S):
+    x, v = S
+    A = np.array([[0, 1],
+                  [-k/m, -c/m]], dtype = float)
+    return A@np.array([x, v])
+
+S0 = [1, 0]
+t0 = 0 ; tf = 100
+tmalla = np.linspace(t0, tf, 200)
+
+St_euler = euler(edo, S0, tmalla)
+St_heun = heun(edo, S0, tmalla)
+
+zeta = c/(2*np.sqrt(m*k))
+omega = np.sqrt(k/m)
+omegad = omega*np.sqrt(1-zeta**2)
+St_real = lambda t : np.exp(-zeta*omega*t)*(np.cos(omegad*t) + zeta/(np.sqrt(1-zeta**2))*np.sin(omegad*t))
+```
+
+
+
+![Heun](imagenes/EDOS/heun.png)
 
 ### Método de Runge-Kutta de segundo orden
 
