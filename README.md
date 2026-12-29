@@ -316,6 +316,48 @@ Falta implementar
 
 ## Diferenciación e Integración Numérica
 
+La generación de sustentación es la función principal de un perfil aerodinámico. En condiciones de números de Reynolds lo suficientemente altos, los resultados experimentales de perfiles convencionales indican que este coeficiente varía linealmente con el ángulo de ataque. La variación del coeficiente de sustentación con el ángulo de ataque puede escribirse por medio de la siguiente relación lineal ([Fundamentos del vuelo del Avión](https://www.universitaseditorial.com.ar/productos/fundamentos-del-vuelo-del-avion-gustavo-krause/)):
+
+$$
+C_l = C_{l_0} + \frac{\partial C_l}{\partial \alpha}\alpha
+$$
+
+Se recuerda que el coeficiente $C_l$ varía según otros parámetros, por eso la derivada parcial.
+
+Durante un ensayo en túnel de viento se obtienen los siguientes valores del coeficiente de sustentación de un perfil aerodinámico para diferentes ángulos de ataque
+
+| Ángulo de ataque $\alpha$ [°] | Coeficiente de sustentación $C_L$ |
+|:---:|:---:|
+| -6 | -0.425 |
+| -4 | -0.212 |
+| -2 | 0.002 |
+| 0 | 0.218 |
+| 2 | 0.435 |
+| 4 | 0.651 |
+| 6 | 0.862 |
+| 8 | 1.061 |
+| 10 | 1.232 |
+| 12 | 1.371 |
+| 14 | 1.435 |
+| 16 | 1.352 |
+| 18 | 1.193 |
+
+Se desea determinar la pendiente de sustentación. Para esto se utiliza fórmulas de diferenciación centradas ya que proporcionan un menor error y son más precisas. 
+
+Para utilizar las funciones bastaría con hacer `dif.derO2`, `dif.derO4` o `dif.derInterpolacion`
+
+```
+alpha = np.arange(-6, 20, 2)
+Cl = np.array([-0.425, -0.212, 0.002, 0.218, 0.435, 0.651, 0.862, 1.061, 1.232, 1.371, 1.435, 1.352, 1.193])
+
+#Determinamos la pendiente
+diff4 = derO4(alpha, Cl)
+diff2 = derO2(alpha, Cl)
+diffinter = derInterpolacion(alpha, Cl)
+```
+
+Donde se determina que la pendiente $C_{l_{\alpha}} = 0.1066$.
+
 ## Ecuaciones Diferenciales Ordinarias
 
 Este capítulo se dedica a la solución de ecuaciones diferenciales ordinarias de la forma
