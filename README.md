@@ -28,8 +28,10 @@ Los temas son:
 - [Ecuaciones Diferenciales Ordinarias](#ecuaciones-diferenciales-ordinarias)
   - [Método de Euler](#método-de-euler)  
   - [Método de Heun](#método-de-heun)  
-  - [Método de RK2](#método-de-rk2)  
-  - [Método de RK4](#método-de-rk4)  
+  - [Método de RK2](#método-de-runge-kutta-de-segundo-orden)  
+  - [Método de RK4](#método-de-runge-kutta-de-cuarto-orden) 
+  - [Método adaptativo de RK4](#método-adaptativo-de-runge-kutta-de-cuarto-orden) 
+  - [Método RKF](#método-de-runge-kutta-fehlberg)
 - [Ecuaciones Diferenciales Parciales](#ecuaciones-diferenciales-parciales)
 
 ## Raíces de ecuaciones
@@ -529,7 +531,7 @@ $$
 y_{i+1} = y_i + (a_1 k_1 + a_2 k_2)h
 $$
 
-La que se emplea en este repositorio es el **Método de Ralston** ($a_2 = 2/3$):
+La que se emplea en este repositorio es el **Método de Ralston** ($a_2 = 2/3$), aunque la función `edos.RK2` acepte como argumento `a2`. Por lo tanto, si $a_2 = 2/3$:
 
 $$
 y_{i+1} = y_i + \left(\frac{1}{3}k_1 + \frac{2}{3}k_2\right)h
@@ -545,7 +547,8 @@ $$
 k_2 = f\left(x_i + \frac{3}{4}h, y_i + \frac{3}{4}k_1h\right)
 $$
 
-Los argumentos a ingresar en la función `RK2` son los mismos que para `euler` y `heun`.
+Los argumentos a ingresar en la función `RK2` son los mismos que para `euler` y `heun`. Este método es bastante parecido al de `heun` en términos de convergencia, por lo que hay casos donde es indiferente usar este método o el de heun.
+
 
 ### Método de Runge-Kutta de cuarto orden
 
@@ -573,7 +576,72 @@ $$
 k_4 = f(x_i + h, y_i + k_3h)
 $$
 
-Veamos el siguiente ejemplo:
+Veamos el ejemplo anterior pero con un término $F(t)$
+
+$$
+m\ddot{x} + c\dot{x} + kx = F(t)
+$$
+
+donde $F(t) = F_0\sin(\omega t)$. Por lo tanto nuestro sistema queda
+
+$$
+\frac{dS}{dt} =
+\frac{d}{dt} 
+\begin{bmatrix}
+x \\
+v
+\end{bmatrix} = 
+\begin{bmatrix}
+0 & 1 \\
+-k/m & -c/m
+\end{bmatrix}
+\begin{bmatrix}
+x \\ v
+\end{bmatrix}
++
+F(t)
+\begin{bmatrix}
+0 \\ 1/m
+\end{bmatrix}
+$$
+
+$$
+\frac{dS}{dt} = \bar{A}S + u(t)
+$$
+
+
+siendo $u(t)$ un término excitador. Veamos ahora la diferencia con `edos.RK2`, `edos.RK4` y `scipy.integrate.solve_ivp` ([Librería de scipy](https://docs.scipy.org/doc/scipy/tutorial/integrate.html#ordinary-differential-equations-solve-ivp))
+
+```
+m = 1000
+c = 100
+k = 450
+zeta = c/(2*np.sqrt(m*k))
+omega = np.sqrt(k/m)
+omegad = omega*np.sqrt(1-zeta**2)
+F0 = 25
+
+def edo(t, S):
+    x, v = S
+    omega_fuerza = 2
+    Ft = lambda t : F0*np.sin(omega_fuerza*t)
+    A = np.array([[0, 1],
+                 [-k/m, -c/m]], dtype = float)
+    return A@np.array([x, v]) + Ft(t)*np.array([0, 1/m])
+
+S0 = [1, 0]
+t0 = 0 ; tf = 100
+tmalla = np.linspace(t0, tf, 100)
+
+St_rk2 = RK2(edo, S0, tmalla)
+St_rk4 = RK4(edo, S0, tmalla)
+St_real = solve_ivp(edo, t_span = [t0, tf], y0 = S0, t_eval=tmalla, method = 'RK45')
+```
+
+![rk4](imagenes/EDOS/RK4.png)
+
+
+Ahora veamos otro ejemplo:
 
 $$
 \frac{dx}{dt} = Ax - Bxy
@@ -583,72 +651,15 @@ $$
 \frac{dy}{dt} = -Cy + Dxy
 $$
 
-Dichas ecuaciones son las de [Lotka-Volterra](https://es.wikipedia.org/wiki/Ecuaciones_de_Lotka-Volterra). Utilizamos la función `edo.RK4`
 
+Estas son las ecuaciones de Lotka-Volterra. Su solución es
 
-![lokta-volterra](imagenes/lotka_volterra_rk4.png)
-
-```
-from Metodos_Chapra.edos import RK4
-import matplotlib.pyplot as plt
-import numpy as np
-from scipy.integrate import solve_ivp
-
-
-A = 1.5 ; B = 1 ; C = 3 ; D = 1
-def lotka_volterra(t, S):
-    x, y = S
-    dx = A*x - B*x*y
-    dy = -C*y + D*x*y
-    
-    dS = [dx, dy]
-    return dS
-
-lotka_volterra_sistema = [lambda t, x, y : A*x - B*x*y, lambda t, x, y : -C*y + D*x*y]
-
-x0 = 10 ; y0 = 5
-t0 = 0 ; tf = 10
-n = 2000
-t_malla = np.linspace(t0, tf, n)
-metodo = 'RK45'
-
-sol = solve_ivp(lotka_volterra, t_span = [t0, tf], y0 = [x0, y0], t_eval = t_malla, method = metodo)
-
-#Por Euler
-sol_e = euler_sistema(lotka_volterra_sistema, [x0, y0], t_malla)
-xt_euler = sol_e[0] 
-yt_euler = sol_e[1]
-
-#Por RK45
-sol_rk4 = RK4(lotka_volterra_sistema, [x0, y0], t_malla)
-xt_rk4 = sol_rk4[0]
-yt_rk4 = sol_rk4[1]
-
-if sol.success:
-    fig = plt.figure(figsize = (14, 7), dpi = 140)
-    plt.grid(linestyle = '-.')
-    plt.xlabel('t [s]')
-    plt.ylabel('x y')
-    plt.title(f'Ecuaciones de Lotka-Volterra por método de {metodo}')
-    
-    xt = sol.y[0]
-    yt = sol.y[1]
-    t = sol.t
-    
-    #Solución por solve_ivp con método RK45
-    plt.plot(t, xt, color = 'purple', linewidth = 1.8, label = r'$x(t)$')
-    plt.plot(t, yt, color = 'orange', linewidth = 1.8, label = r'$y(t)$')
-    
-    #Por mi RK45
-    plt.plot(t, xt_rk4, color = 'purple', linewidth = 1.5, label = r'$x(t)$ edos.RK4', linestyle = '--')
-    plt.plot(t, yt_rk4, color = 'orange', linewidth = 1.5, label = r'$y(t)$ edos.RK4', linestyle = '--')
-    
-    
-    
-    plt.legend()
-```
+![lotka](imagenes/EDOS/RK4_lotka.png)
 
 Se observa la diferencia entre el método empleado por `solve_ivp` y `RK4`. `solve_ivp` utiliza el método de Runge-Kutta 4(5) o método de Dormand-Prince, que pertenece a la familia de RK pero adaptativo, es decir, tienen *control adaptativo del tamaño de paso*. En cambio, `RK4` utiliza un paso constante, por eso la diferencia al final de la figura.
 
+### Método adaptativo de Runge-Kutta de cuarto orden
+
+### Método de Runge-Kutta-Fehlberg
 
 ## Ecuaciones Diferenciales Parciales
