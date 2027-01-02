@@ -1,3 +1,4 @@
+#%%
 import numpy as np
 from scipy.integrate import solve_ivp
 import matplotlib.pyplot as plt
@@ -12,7 +13,7 @@ def _argumentos(y0, t_eval):
         
     h = t_eval[1] - t_eval[0] #paso constante
     
-    y0 = np.asarray(y0, dtype = float)
+    y0 = np.atleast_1d(np.asarray(y0, dtype = float)) #Voy a usar np.atleast_1d porque me sirve cuando ingreso un valor unitario
     n = y0.size #Identifico la cantidad de ecuaciones que tiene mi sistema
     
     return m, n, h
@@ -272,54 +273,73 @@ def RK4A(rhs, y0, t_eval, atol = None):
             
 
 if __name__ == '__main__':
-    fig = plt.figure(figsize = (14, 7), dpi = 140)
-    ax0, ax1 = fig.subplots(2, 1)
-    
+    # m = 1000
+    # c = 100
+    # k = 450
+    # zeta = c/(2*np.sqrt(m*k))
+    # omega = np.sqrt(k/m)
+    # omegad = omega*np.sqrt(1-zeta**2)
+    # F0 = 25
+
+    # def edo(t, S):
+    #     x, v = S
+    #     omega_fuerza = 2
+    #     Ft = lambda t : F0*np.sin(omega_fuerza*t)
+    #     A = np.array([[0, 1],
+    #                   [-k/m, -c/m]], dtype = float)
+
+    #     return A@np.array([x, v]) + Ft(t)*np.array([0, 1/m])
+
+    # S0 = [1, 0]
+    # t0 = 0 ; tf = 100
+    # tmalla = np.linspace(t0, tf, 100)
+
+    # St_rk2 = RK2(edo, S0, tmalla)
+    # St_rk4 = RK4(edo, S0, tmalla)
+    # St_real = solve_ivp(edo, t_span = [t0, tf], y0 = S0, t_eval=tmalla, method = 'RK45')
+
+    # fig = plt.figure(figsize = (14, 7), dpi = 140)
+    # plt.grid(linestyle = '-.')
+    # plt.plot(tmalla, St_rk2[0], label = 'Runge-Kutta 2', color = 'blue')
+    # plt.plot(tmalla, St_rk4[0], label = 'Runge-Kutta 4', color = 'red')
+    # plt.scatter(tmalla, St_real.y[0], label = 'solve_ivp', color = 'black')
+    # plt.xlabel(r'$t$ [s]')
+    # plt.ylabel(r'$x(t)$')
+
+    # plt.legend(fontsize = 16)
+    A = 1.5 ; B = 1 ; C = 3 ; D = 1
     def lotka_volterra(t, S):
-        A = 1.5 ; B = 1 ; C = 3 ; D = 1
         x, y = S
         dx = A*x - B*x*y
         dy = -C*y + D*x*y
         
         dS = [dx, dy]
         return dS
-    
-    
+
     x0 = 10 ; y0 = 5
     t0 = 0 ; tf = 10
-    n = 50 #Con esta cantidad de puntos se puede ver la ventaja de usar el RK4A
-    t_malla = np.linspace(t0, tf, n)
-    metodo = 'RK45'
-    
-    
-    SOLivp = solve_ivp(lotka_volterra, t_span = [t0, tf], y0 = [x0, y0], t_eval = t_malla, method = metodo)
-    
-    SOLrk4 = RK4(lotka_volterra, y0 = [x0, y0], t_eval = t_malla)
-    
-    #Método adaptativo
-    SOLrk4A = RK4A(lotka_volterra, y0 = [x0, y0], t_eval = t_malla)
-    
-    
-    ax0.plot(t_malla, SOLivp.y[0], color = 'red', label = 'x(t)')
-    ax0.plot(t_malla, SOLivp.y[1], color = 'blue', label = 'y(t)')
+    t_malla = np.linspace(t0, tf, 50)
+    S0 = [x0, y0]
 
-    ax0.plot(t_malla, SOLrk4A[0], color = 'red', label = 'x(t) con RK4 adaptativo', linestyle = (0, (1, 1)))
-    ax0.plot(t_malla, SOLrk4A[1], color = 'blue', label = 'y(t) con RK4 adaptativo', linestyle = (0, (1, 1)))
-    
-    ax0.legend()
-    
-    
-    ax1.plot(t_malla, SOLivp.y[0], color = 'red', label = 'x(t)')
-    ax1.plot(t_malla, SOLivp.y[1], color = 'blue', label = 'y(t)')
+    st_real = solve_ivp(lotka_volterra, t_span=[t0, tf], y0=S0, t_eval=t_malla)
+    st_rk4 = RK4A(lotka_volterra, S0, t_malla)
 
-    ax1.plot(t_malla, SOLrk4[0], color = 'red', label = 'x(t) con RK4', linestyle = '-.')
-    ax1.plot(t_malla, SOLrk4[1], color = 'blue', label = 'y(t) con RK4', linestyle = '-.')
+    fig = plt.figure(figsize = (14, 7), dpi = 140)
+    plt.plot(t_malla, st_real.y[0], color = 'red', label = r'$x(t)$ solve_ivp')
+    plt.plot(t_malla, st_real.y[1], color = 'blue', label = r'$y(t)$ solve_ivp')
+    plt.plot(t_malla, st_rk4[0], linestyle = '--', color = 'red', label = r'$x(t)$ RK4')
+    plt.plot(t_malla, st_rk4[1], linestyle = '--', color = 'blue', label = r'$y(t)$ RK4')
+    plt.grid(linestyle = '--')
+    plt.xlabel('t')
+    plt.ylabel('x(t), y(t)')
+
+    plt.legend(fontsize = 15)
+
     
-    
-    ax1.legend()
-    
-    plt.tight_layout()
-    
+    nombre = 'imagenes/EDOS/RK4_lotka.png'
+    save = False
+    if save:
+        plt.savefig(nombre, dpi=300, bbox_inches="tight")
     
     
 
